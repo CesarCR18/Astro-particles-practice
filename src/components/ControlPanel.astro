@@ -1,0 +1,136 @@
+<!-- Menu Toggle Button -->
+<button id="menu-toggle" class="menu-toggle-btn" aria-label="Toggle Panel de Configuración" title="Configuración">
+  <svg class="icon-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <circle cx="12" cy="12" r="3"></circle>
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+  </svg>
+</button>
+
+<!-- Sidebar Control Panel -->
+<aside id="control-panel" class="control-panel glassmorphic">
+  <div class="panel-header">
+    <h2>Cosmos</h2>
+    <p>Simulador de Partículas Interactivas</p>
+  </div>
+
+  <div class="panel-content">
+    <!-- Section: Interaction Mode -->
+    <div class="control-group">
+      <label class="group-title">Modo de Interacción</label>
+      <div class="radio-tiles">
+        <label class="tile-radio">
+          <input type="radio" name="interaction-mode" value="follow" checked>
+          <div class="tile-content">
+            <span class="tile-icon">🧲</span>
+            <span class="tile-label">Seguir</span>
+          </div>
+        </label>
+        <label class="tile-radio">
+          <input type="radio" name="interaction-mode" value="repel">
+          <div class="tile-content">
+            <span class="tile-icon">🛡️</span>
+            <span class="tile-label">Repeler</span>
+          </div>
+        </label>
+        <label class="tile-radio">
+          <input type="radio" name="interaction-mode" value="trail">
+          <div class="tile-content">
+            <span class="tile-icon">✨</span>
+            <span class="tile-label">Estela</span>
+          </div>
+        </label>
+        <label class="tile-radio">
+          <input type="radio" name="interaction-mode" value="orbit">
+          <div class="tile-content">
+            <span class="tile-icon">🌀</span>
+            <span class="tile-label">Órbita</span>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <!-- Section: Presets/Themes -->
+    <div class="control-group">
+      <label for="theme-preset" class="group-title">Tema de Color</label>
+      <div class="select-wrapper">
+        <select id="theme-preset">
+          <option value="rainbow">Arcoíris Neón</option>
+          <option value="cyberpunk">Cyberpunk (Magenta/Cian)</option>
+          <option value="aurora">Aurora Boreal (Verde/Azul/Oro)</option>
+          <option value="sunset">Atardecer (Naranja/Rosa/Violeta)</option>
+          <option value="monochrome">Hiper-Espacio (Blanco/Gris)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Section: Particle shape -->
+    <div class="control-group">
+      <label for="particle-shape" class="group-title">Forma</label>
+      <div class="select-wrapper">
+        <select id="particle-shape">
+          <option value="circle">Círculo</option>
+          <option value="star">Estrella</option>
+          <option value="square">Cuadrado</option>
+          <option value="ring">Anillos</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Section: Parameters -->
+    <div class="control-group">
+      <div class="slider-header">
+        <label for="slider-count" class="group-title">Cantidad de Partículas</label>
+        <span id="val-count" class="value-display">150</span>
+      </div>
+      <input type="range" id="slider-count" min="20" max="400" step="5" value="150">
+    </div>
+
+    <div class="control-group">
+      <div class="slider-header">
+        <label for="slider-speed" class="group-title">Velocidad Máxima</label>
+        <span id="val-speed" class="value-display">3.0</span>
+      </div>
+      <input type="range" id="slider-speed" min="0.5" max="8" step="0.1" value="3.0">
+    </div>
+
+    <div class="control-group">
+      <div class="slider-header">
+        <label for="slider-size" class="group-title">Tamaño de Partícula</label>
+        <span id="val-size" class="value-display">6</span>
+      </div>
+      <input type="range" id="slider-size" min="1" max="15" step="0.5" value="6">
+    </div>
+
+    <!-- Toggles -->
+    <div class="toggle-group">
+      <label class="toggle-label">
+        <input type="checkbox" id="toggle-lines" checked>
+        <span class="custom-toggle"></span>
+        Conectar Líneas (Constelación)
+      </label>
+    </div>
+
+    <div class="control-group dependent-group" id="lines-distance-group">
+      <div class="slider-header">
+        <label for="slider-line-dist" class="group-title">Distancia de Conexión</label>
+        <span id="val-line-dist" class="value-display">100px</span>
+      </div>
+      <input type="range" id="slider-line-dist" min="40" max="200" step="5" value="100">
+    </div>
+
+    <div class="toggle-group">
+      <label class="toggle-label">
+        <input type="checkbox" id="toggle-gravity">
+        <span class="custom-toggle"></span>
+        Activar Gravedad
+      </label>
+    </div>
+    
+    <!-- Reset Button -->
+    <button id="btn-reset" class="btn-reset">Restablecer Valores</button>
+  </div>
+
+  <div class="panel-footer">
+    <p>Creado con Astro, HTML5 &amp; CSS3 • Diseñado por Antigravity</p>
+  </div>
+</aside>

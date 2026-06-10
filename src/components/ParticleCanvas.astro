@@ -1,0 +1,659 @@
+<!-- Background Canvas -->
+<canvas id="particle-canvas"></canvas>
+
+<script>
+  /**
+   * Cosmos - Partículas Interactivas
+   * High-performance Canvas Particles Engine
+   * Designed by Antigravity
+   */
+
+  // --- Global Engine Settings & State ---
+  const state = {
+    interactionMode: 'follow', // 'follow', 'repel', 'trail', 'orbit'
+    themePreset: 'rainbow',     // 'rainbow', 'cyberpunk', 'aurora', 'sunset', 'monochrome'
+    shape: 'circle',            // 'circle', 'star', 'square', 'ring'
+    count: 150,
+    maxSpeed: 5.0,
+    baseSize: 6,
+    drawLines: true,
+    lineDistance: 300,
+    useGravity: false,
+  };
+
+  // Theme Color Palettes
+  const themes = {
+    rainbow: null, // Computed dynamically based on particle index
+    cyberpunk: ['#ff007f', '#00f0ff', '#9000ff', '#ff00aa', '#0033ff'],
+    aurora: ['#00ff87', '#60efff', '#ffdd67', '#00a896', '#028090'],
+    sunset: ['#ff5e62', '#ff9966', '#7f00ff', '#e100ff', '#ff007f'],
+    monochrome: ['#ffffff', '#e0e0e0', '#a0a0a0', '#707070', '#303030']
+  };
+
+  // Canvas Setup
+  const canvas = document.getElementById('particle-canvas') as HTMLCanvasElement;
+  const ctx = canvas ? canvas.getContext('2d') : null;
+  let particles: Particle[] = [];
+  let animationFrameId: number | null = null;
+
+  // Mouse coordinates state
+  const mouse = {
+    x: null as number | null,
+    y: null as number | null,
+    active: false,
+    radius: 180, // Influence area radius
+    trailSpawnCounter: 0,
+  };
+
+  // UI Elements mapping
+  const ui = {
+    panel: document.getElementById('control-panel'),
+    toggleBtn: document.getElementById('menu-toggle'),
+    hint: document.getElementById('interaction-hint'),
+    btnReset: document.getElementById('btn-reset'),
+
+    // Inputs
+    modeRadios: document.querySelectorAll('input[name="interaction-mode"]'),
+    themeSelect: document.getElementById('theme-preset') as HTMLSelectElement,
+    shapeSelect: document.getElementById('particle-shape') as HTMLSelectElement,
+    sliderCount: document.getElementById('slider-count') as HTMLInputElement,
+    sliderSpeed: document.getElementById('slider-speed') as HTMLInputElement,
+    sliderSize: document.getElementById('slider-size') as HTMLInputElement,
+    toggleLines: document.getElementById('toggle-lines') as HTMLInputElement,
+    linesDistanceGroup: document.getElementById('lines-distance-group'),
+    sliderLineDist: document.getElementById('slider-line-dist') as HTMLInputElement,
+    toggleGravity: document.getElementById('toggle-gravity') as HTMLInputElement,
+
+    // Output Displays
+    valCount: document.getElementById('val-count'),
+    valSpeed: document.getElementById('val-speed'),
+    valSize: document.getElementById('val-size'),
+    valLineDist: document.getElementById('val-line-dist'),
+  };
+
+  // Adjust styling variables based on active theme
+  function updateCSSThemeColors() {
+    let primaryAccent = '#7b2cbf';
+    let accentGlow = 'rgba(123, 44, 191, 0.45)';
+
+    if (state.themePreset === 'cyberpunk') {
+      primaryAccent = '#ff007f';
+      accentGlow = 'rgba(255, 0, 127, 0.45)';
+    } else if (state.themePreset === 'aurora') {
+      primaryAccent = '#00ff87';
+      accentGlow = 'rgba(0, 255, 135, 0.45)';
+    } else if (state.themePreset === 'sunset') {
+      primaryAccent = '#ff5e62';
+      accentGlow = 'rgba(255, 94, 98, 0.45)';
+    } else if (state.themePreset === 'monochrome') {
+      primaryAccent = '#ffffff';
+      accentGlow = 'rgba(255, 255, 255, 0.3)';
+    }
+
+    document.documentElement.style.setProperty('--accent-color', primaryAccent);
+    document.documentElement.style.setProperty('--accent-active', primaryAccent);
+    document.documentElement.style.setProperty('--accent-glow', accentGlow);
+  }
+
+  // Set Canvas Size (Razor sharp scaling)
+  function resizeCanvas() {
+    if (!canvas || !ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = window.innerWidth * dpr;
+    canvas.height = window.innerHeight * dpr;
+    ctx.scale(dpr, dpr);
+  }
+
+  // Window Event Listeners
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    // Readjust particles bounds if needed
+    particles.forEach(p => p.clampPosition());
+  });
+
+  // --- Mouse Interaction ---
+  window.addEventListener('mousemove', (e) => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+
+    if (!mouse.active) {
+      mouse.active = true;
+      if (ui.hint) {
+        ui.hint.classList.add('fade-out');
+      }
+    }
+
+    // Handle spawn in trail mode
+    if (state.interactionMode === 'trail' && mouse.x !== null && mouse.y !== null) {
+      mouse.trailSpawnCounter++;
+      if (mouse.trailSpawnCounter % 2 === 0) {
+        spawnTrailParticle(mouse.x, mouse.y);
+      }
+    }
+  });
+
+  window.addEventListener('mouseleave', () => {
+    mouse.x = null;
+    mouse.y = null;
+    mouse.active = false;
+  });
+
+  // Touch Devices support
+  window.addEventListener('touchmove', (e) => {
+    if (e.touches.length > 0) {
+      mouse.x = e.touches[0].clientX;
+      mouse.y = e.touches[0].clientY;
+
+      if (!mouse.active) {
+        mouse.active = true;
+        if (ui.hint) ui.hint.classList.add('fade-out');
+      }
+
+      if (state.interactionMode === 'trail' && mouse.x !== null && mouse.y !== null) {
+        spawnTrailParticle(mouse.x, mouse.y);
+      }
+    }
+  }, { passive: true });
+
+  window.addEventListener('touchend', () => {
+    mouse.x = null;
+    mouse.y = null;
+    mouse.active = false;
+  });
+
+  // Click action - Burst of particles
+  window.addEventListener('click', (e) => {
+    // If clicking on control panel or settings button, skip particle burst
+    if (ui.panel && ui.panel.contains(e.target as Node)) return;
+    if (ui.toggleBtn && ui.toggleBtn.contains(e.target as Node)) return;
+
+    const targetX = e.clientX;
+    const targetY = e.clientY;
+    const burstCount = 15;
+
+    for (let i = 0; i < burstCount; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const force = Math.random() * 4 + 2;
+      const p = new Particle(targetX, targetY, true);
+      p.vx = Math.cos(angle) * force;
+      p.vy = Math.sin(angle) * force;
+      // Cap particle counts during burst by removing oldest active particle if exceeding threshold
+      if (particles.length >= state.count + 50) {
+        particles.shift();
+      }
+      particles.push(p);
+    }
+  });
+
+
+  // --- Particle Class Definition ---
+  class Particle {
+    isTemporary: boolean;
+    life: number;
+    decay: number;
+    x: number;
+    y: number;
+    size: number;
+    baseSize: number;
+    vx: number;
+    vy: number;
+    angle: number;
+    orbitRadius: number;
+    color: string;
+
+    constructor(x: number | null = null, y: number | null = null, isTemporary = false) {
+      this.isTemporary = isTemporary; // Spawned by click/trail, fades out
+      this.life = 1.0;                // Opacity value (for temporary particles)
+      this.decay = Math.random() * 0.02 + 0.01; // Decay rate
+
+      this.x = x !== null ? x : Math.random() * window.innerWidth;
+      this.y = y !== null ? y : Math.random() * window.innerHeight;
+
+      // Size with variation
+      this.size = Math.random() * state.baseSize + 1.5;
+      this.baseSize = this.size;
+
+      // Initial random velocity
+      this.vx = (Math.random() - 0.5) * state.maxSpeed;
+      this.vy = (Math.random() - 0.5) * state.maxSpeed;
+
+      this.angle = Math.random() * Math.PI * 2; // For orbiting
+      this.orbitRadius = Math.random() * 120 + 30; // Radius of orbit round cursor
+
+      // Assigned Theme Color
+      this.color = this.getRandomColor();
+    }
+
+    getRandomColor(): string {
+      if (state.themePreset === 'rainbow') {
+        // Create a nice gradient cycle based on position or math
+        const hue = Math.floor(Math.random() * 360);
+        return `hsla(${hue}, 85%, 65%, 1)`;
+      } else {
+        const palette = themes[state.themePreset as keyof typeof themes];
+        if (palette) {
+          return palette[Math.floor(Math.random() * palette.length)];
+        }
+        return '#ffffff';
+      }
+    }
+
+    clampPosition() {
+      if (this.x < 0) this.x = 0;
+      if (this.x > window.innerWidth) this.x = window.innerWidth;
+      if (this.y < 0) this.y = 0;
+      if (this.y > window.innerHeight) this.y = window.innerHeight;
+    }
+
+    update() {
+      // Apply gravity
+      if (state.useGravity) {
+        this.vy += 0.12; // Gravity vector
+      }
+
+      // Dampening friction
+      this.vx *= 0.98;
+      this.vy *= 0.98;
+
+      // Mouse Interaction Physics
+      if (mouse.active && mouse.x !== null && mouse.y !== null) {
+        const dx = mouse.x - this.x;
+        const dy = mouse.y - this.y;
+        const distance = Math.hypot(dx, dy);
+
+        if (distance < mouse.radius) {
+          const force = (mouse.radius - distance) / mouse.radius; // Closer = stronger force
+
+          switch (state.interactionMode) {
+            case 'follow':
+              // Pull particles towards cursor
+              this.vx += (dx / distance) * force * 0.45;
+              this.vy += (dy / distance) * force * 0.45;
+              break;
+
+            case 'repel':
+              // Push particles away from cursor
+              this.vx -= (dx / distance) * force * 1.2;
+              this.vy -= (dy / distance) * force * 1.2;
+              break;
+
+            case 'orbit':
+              // Circular rotation around mouse cursor
+              const orbitSpeed = 0.04;
+              // Cross product vector to obtain orbit direction
+              const ox = -dy / distance;
+              const oy = dx / distance;
+
+              // Combination of pull inwards and orbital drag
+              this.vx += ox * force * 0.8 + (dx / distance) * force * 0.1;
+              this.vy += oy * force * 0.8 + (dy / distance) * force * 0.1;
+              break;
+
+            case 'trail':
+              // Small drift in trail mode
+              this.vx += (Math.random() - 0.5) * 0.1;
+              this.vy += (Math.random() - 0.5) * 0.1;
+              break;
+          }
+        }
+      }
+
+      // Apply movement
+      this.x += this.vx;
+      this.y += this.vy;
+
+      // Boundary Bounces and Wrapping
+      const pad = this.size;
+      if (state.useGravity) {
+        // Bottom bounce with loss of momentum
+        if (this.y + pad > window.innerHeight) {
+          this.y = window.innerHeight - pad;
+          this.vy = -Math.abs(this.vy) * 0.65;
+          this.vx *= 0.9; // Friction against floor
+        }
+
+        // Side boundaries bounce
+        if (this.x - pad < 0) {
+          this.x = pad;
+          this.vx = Math.abs(this.vx) * 0.7;
+        } else if (this.x + pad > window.innerWidth) {
+          this.x = window.innerWidth - pad;
+          this.vx = -Math.abs(this.vx) * 0.7;
+        }
+
+        if (this.y - pad < 0) {
+          this.y = pad;
+          this.vy = Math.abs(this.vy) * 0.7;
+        }
+      } else {
+        // Screen wrapping/bouncing when gravity is OFF
+        if (this.x - pad < 0 || this.x + pad > window.innerWidth) {
+          this.vx = -this.vx;
+          this.clampPosition();
+        }
+        if (this.y - pad < 0 || this.y + pad > window.innerHeight) {
+          this.vy = -this.vy;
+          this.clampPosition();
+        }
+      }
+
+      // Limit absolute velocity
+      const speed = Math.hypot(this.vx, this.vy);
+      if (speed > state.maxSpeed) {
+        this.vx = (this.vx / speed) * state.maxSpeed;
+        this.vy = (this.vy / speed) * state.maxSpeed;
+      }
+
+      // Handle life decay of temporary particles
+      if (this.isTemporary) {
+        this.life -= this.decay;
+        this.size = Math.max(0, this.baseSize * this.life);
+      }
+    }
+
+    draw() {
+      if (!ctx || this.size <= 0) return;
+      ctx.save();
+
+      // Set dynamic transparency (for temporary/fading particles)
+      ctx.globalAlpha = this.isTemporary ? Math.max(0, this.life) : 0.85;
+      ctx.fillStyle = this.color;
+      ctx.strokeStyle = this.color;
+      ctx.lineWidth = 1.5;
+
+      ctx.beginPath();
+
+      switch (state.shape) {
+        case 'circle':
+          ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+
+        case 'square':
+          ctx.rect(this.x - this.size, this.y - this.size, this.size * 2, this.size * 2);
+          ctx.fill();
+          break;
+
+        case 'ring':
+          ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+          ctx.stroke();
+          break;
+
+        case 'star':
+          this.drawStar(this.x, this.y, 5, this.size * 1.5, this.size * 0.6);
+          ctx.fill();
+          break;
+      }
+
+      ctx.restore();
+    }
+
+    // Helper method to draw a perfect star shape
+    drawStar(cx: number, cy: number, spikes: number, outerRadius: number, innerRadius: number) {
+      if (!ctx) return;
+      let rot = Math.PI / 2 * 3;
+      let x = cx;
+      let y = cy;
+      let step = Math.PI / spikes;
+
+      ctx.moveTo(cx, cy - outerRadius);
+      for (let i = 0; i < spikes; i++) {
+        x = cx + Math.cos(rot) * outerRadius;
+        y = cy + Math.sin(rot) * outerRadius;
+        ctx.lineTo(x, y);
+        rot += step;
+
+        x = cx + Math.cos(rot) * innerRadius;
+        y = cy + Math.sin(rot) * innerRadius;
+        ctx.lineTo(x, y);
+        rot += step;
+      }
+      ctx.lineTo(cx, cy - outerRadius);
+      ctx.closePath();
+    }
+  }
+
+  // Spawns a temporary particle at specific point for mouse trails
+  function spawnTrailParticle(mx: number, my: number) {
+    const p = new Particle(mx, my, true);
+    // Gentle explosive drift
+    const angle = Math.random() * Math.PI * 2;
+    const speed = Math.random() * 1.5 + 0.5;
+    p.vx = Math.cos(angle) * speed;
+    p.vy = Math.sin(angle) * speed;
+
+    particles.push(p);
+
+    // Keep temporary particle pool capped so performance remains constant
+    if (particles.length > state.count + 80) {
+      // Find first temporary particle and delete it
+      const index = particles.findIndex(part => part.isTemporary);
+      if (index !== -1) {
+        particles.splice(index, 1);
+      }
+    }
+  }
+
+  // --- Engine Core Loop ---
+  function initParticles() {
+    particles = [];
+    // Build initial pool of persistent particles
+    for (let i = 0; i < state.count; i++) {
+      particles.push(new Particle());
+    }
+  }
+
+  function drawConstellationLines() {
+    if (!ctx) return;
+    ctx.save();
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const p1 = particles[i];
+        const p2 = particles[j];
+
+        const dx = p1.x - p2.x;
+        const dy = p1.y - p2.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < state.lineDistance) {
+          // Opacity drops linearly as distance increases
+          const opacity = (1 - dist / state.lineDistance) * 0.18;
+          ctx.strokeStyle = p1.color;
+          ctx.globalAlpha = opacity;
+          ctx.lineWidth = 0.8;
+
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function animate() {
+    if (!canvas || !ctx) return;
+    // Semi-transparent background clearing creates a subtle trailing ghost effect
+    ctx.fillStyle = 'rgba(4, 4, 10, 0.22)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Render constellation connection lines first
+    if (state.drawLines) {
+      drawConstellationLines();
+    }
+
+    // Update and draw particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.update();
+      p.draw();
+
+      // Prune dead temporary trail particles
+      if (p.isTemporary && p.life <= 0) {
+        particles.splice(i, 1);
+      }
+    }
+
+    // Re-fill persistent particle count if it drops below threshold due to pruning
+    const currentPersistentCount = particles.filter(p => !p.isTemporary).length;
+    if (currentPersistentCount < state.count) {
+      particles.push(new Particle());
+    } else if (currentPersistentCount > state.count) {
+      // Gracefully prune extra persistent ones
+      const index = particles.findIndex(p => !p.isTemporary);
+      if (index !== -1) particles.splice(index, 1);
+    }
+
+    animationFrameId = requestAnimationFrame(animate);
+  }
+
+  // --- Menu Panel Interactive Controls & Sync ---
+  function setupUIListeners() {
+    if (!ui.panel || !ui.toggleBtn || !ui.btnReset) return;
+
+    // Toggle panel layout
+    ui.toggleBtn.addEventListener('click', () => {
+      ui.panel?.classList.toggle('open');
+    });
+
+    // Close panel when pressing ESC
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && ui.panel?.classList.contains('open')) {
+        ui.panel.classList.remove('open');
+      }
+    });
+
+    // Interaction Mode Radios
+    ui.modeRadios.forEach(radio => {
+      radio.addEventListener('change', (e) => {
+        state.interactionMode = (e.target as HTMLInputElement).value;
+      });
+    });
+
+    // Theme Preset Selector
+    ui.themeSelect.addEventListener('change', (e) => {
+      state.themePreset = (e.target as HTMLSelectElement).value;
+      updateCSSThemeColors();
+      // Re-color all active particles to match new theme
+      particles.forEach(p => p.color = p.getRandomColor());
+    });
+
+    // Shape Select
+    ui.shapeSelect.addEventListener('change', (e) => {
+      state.shape = (e.target as HTMLSelectElement).value;
+    });
+
+    // Slider - Quantity
+    ui.sliderCount.addEventListener('input', (e) => {
+      const val = parseInt((e.target as HTMLInputElement).value);
+      state.count = val;
+      if (ui.valCount) ui.valCount.textContent = String(val);
+    });
+
+    // Slider - Max Speed
+    ui.sliderSpeed.addEventListener('input', (e) => {
+      const val = parseFloat((e.target as HTMLInputElement).value);
+      state.maxSpeed = val;
+      if (ui.valSpeed) ui.valSpeed.textContent = val.toFixed(1);
+    });
+
+    // Slider - Size
+    ui.sliderSize.addEventListener('input', (e) => {
+      const val = parseFloat((e.target as HTMLInputElement).value);
+      state.baseSize = val;
+      if (ui.valSize) ui.valSize.textContent = String(val);
+      // Resize existing particles size to avoid layout mismatches
+      particles.forEach(p => {
+        p.size = Math.random() * state.baseSize + 1.5;
+        p.baseSize = p.size;
+      });
+    });
+
+    // Toggle - Lines
+    ui.toggleLines.addEventListener('change', (e) => {
+      state.drawLines = (e.target as HTMLInputElement).checked;
+      if (state.drawLines) {
+        ui.linesDistanceGroup?.classList.remove('hidden');
+      } else {
+        ui.linesDistanceGroup?.classList.add('hidden');
+      }
+    });
+
+    // Slider - Line Distance
+    ui.sliderLineDist.addEventListener('input', (e) => {
+      const val = parseInt((e.target as HTMLInputElement).value);
+      state.lineDistance = val;
+      if (ui.valLineDist) ui.valLineDist.textContent = val + 'px';
+    });
+
+    // Toggle - Gravity
+    ui.toggleGravity.addEventListener('change', (e) => {
+      state.useGravity = (e.target as HTMLInputElement).checked;
+    });
+
+    // Reset Configuration
+    ui.btnReset.addEventListener('click', resetDefaults);
+  }
+
+  // Reset states back to default values
+  function resetDefaults() {
+    state.interactionMode = 'follow';
+    state.themePreset = 'rainbow';
+    state.shape = 'circle';
+    state.count = 150;
+    state.maxSpeed = 3.0;
+    state.baseSize = 6;
+    state.drawLines = true;
+    state.lineDistance = 100;
+    state.useGravity = false;
+
+    // Sync Input Elements
+    const defaultRadio = document.querySelector('input[name="interaction-mode"][value="follow"]') as HTMLInputElement;
+    if (defaultRadio) defaultRadio.checked = true;
+    
+    if (ui.themeSelect) ui.themeSelect.value = 'rainbow';
+    if (ui.shapeSelect) ui.shapeSelect.value = 'circle';
+
+    if (ui.sliderCount) {
+      ui.sliderCount.value = '150';
+      if (ui.valCount) ui.valCount.textContent = '150';
+    }
+
+    if (ui.sliderSpeed) {
+      ui.sliderSpeed.value = '3.0';
+      if (ui.valSpeed) ui.valSpeed.textContent = '3.0';
+    }
+
+    if (ui.sliderSize) {
+      ui.sliderSize.value = '6';
+      if (ui.valSize) ui.valSize.textContent = '6';
+    }
+
+    if (ui.toggleLines) ui.toggleLines.checked = true;
+    if (ui.linesDistanceGroup) ui.linesDistanceGroup.classList.remove('hidden');
+    if (ui.sliderLineDist) {
+      ui.sliderLineDist.value = '100';
+      if (ui.valLineDist) ui.valLineDist.textContent = '100px';
+    }
+
+    if (ui.toggleGravity) ui.toggleGravity.checked = false;
+
+    updateCSSThemeColors();
+    initParticles();
+  }
+
+  // --- Application Bootstrapping ---
+  function init() {
+    resizeCanvas();
+    updateCSSThemeColors();
+    initParticles();
+    setupUIListeners();
+    animate();
+  }
+
+  // Run boot sequence
+  if (canvas) {
+    init();
+  }
+</script>

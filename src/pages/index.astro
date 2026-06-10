@@ -1,0 +1,32 @@
+---
+import '../styles/global.css';
+import ParticleCanvas from '../components/ParticleCanvas.astro';
+import ControlPanel from '../components/ControlPanel.astro';
+import InteractionHint from '../components/InteractionHint.astro';
+---
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Astro Particles Practices</title>
+  <meta name="description" content="Espectacular simulador de partículas interactivas de colores que siguen el cursor, construido con Astro, HTML5 Canvas y CSS3.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Background Canvas -->
+  <ParticleCanvas />
+
+  <!-- Onboarding Interaction Hint -->
+  <InteractionHint />
+
+  <!-- Control Panel Sidebar -->
+  <ControlPanel />
+</body>
+</html>
